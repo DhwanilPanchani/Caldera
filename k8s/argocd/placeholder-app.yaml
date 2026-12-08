@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: placeholder
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/DhwanilPanchani/Caldera.git
+    targetRevision: main
+    path: helm-charts/placeholder
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false

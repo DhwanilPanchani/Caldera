@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-placeholder
+  labels:
+    app.kubernetes.io/name: placeholder
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: placeholder
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
