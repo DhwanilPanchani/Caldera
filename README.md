@@ -239,6 +239,11 @@ These are written up in [docs/04-Known-Limitations.md](docs/04-Known-Limitations
 
 - RunPod Community Cloud GPU availability is volatile in real time.
 - Grafana 13.3.2 locks up under request bursts on a resource-constrained cluster, so it runs on demand.
+- vLLM's `--api-key` does not cover every endpoint (`/invocations`), so the closed network path is the real protection.
+- RunPod reports an internal port mapping (private port 19123) on every pod that I could not fully explain.
+- Further security, cost and observability gaps found in a project-wide audit (for example an unauthenticated in-cluster signal service and a 5-minute billed cooldown).
+
+The design reasoning is in [03-Engineering-Decisions.md](docs/03-Engineering-Decisions.md), and the system diagram and component table are in [01-Architecture.md](docs/01-Architecture.md).
 
 ## Repository layout
 
@@ -254,7 +259,7 @@ k8s/monitoring/           kube-prometheus-stack values, namespace, Grafana dashb
 k8s/caldera-automation/   metric-service, runner, ScaledObject, exporter, ServiceMonitors
 helm-charts/placeholder/  nginx chart that proves the GitOps loop
 scripts/                  sync-terraform-configmap.sh
-docs/                     04-Known-Limitations.md and 05-Resume-Bullets.md (00 to 03 are placeholder skeletons)
+docs/                     00-Overview, 01-Architecture, 02-Tech-Stack, 03-Engineering-Decisions, 04-Known-Limitations, 05-Resume-Bullets
 ```
 
 <p align="center">
