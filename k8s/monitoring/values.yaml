@@ -117,9 +117,40 @@ grafana:
       limits: {memory: 160Mi}
   service:
     type: ClusterIP
+  # Grafana 13.3.2 locks up (CPU-pinned, 13-90s responses) under request bursts on this
+  # cluster, so it is OFF by default and scaled up on demand:
+  #   kubectl scale -n monitoring deploy/monitoring-grafana --replicas=1
+  # Prometheus's own UI is the day-to-day interface. See docs/04-Known-Limitations.md.
+  replicas: 0
+  # Persist Grafana's SQLite DB so on-demand restarts don't redo the unified-storage
+  # migration from scratch each time (local-path provisioner, WaitForFirstConsumer: the
+  # PVC stays Pending until the first scale-up).
+  # NOTE: `helm upgrade --wait` fails on this release (it waits for the Pending PVC); run it
+  # without --wait.
+  persistence:
+    enabled: true
+    type: pvc
+    size: 1Gi
+    accessModes: ["ReadWriteOnce"]
+  # One RWO volume: never run two pods at once during an upgrade.
+  deploymentStrategy:
+    type: Recreate
+  # Chart runs `chown -R 472:472` on the volume at start; pin its image like the rest.
+  initChownData:
+    image:
+      registry: docker.io
+      repository: library/busybox
+      tag: "1.38.0"
+      sha: "a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
   resources:
     requests: {cpu: 100m, memory: 200Mi}
-    limits: {memory: 400Mi}
+    # Grafana 13.3.2 was observed pegging ~4 cores in a self-inflicted loop on this kind
+    # cluster (see docs/04-Known-Limitations.md). The CPU limit contains it.
+    limits: {cpu: "1", memory: 400Mi}
+  # The default 1s timeout never passed while Grafana was busy, leaving the pod not-ready
+  # and the Service without endpoints.
+  readinessProbe:
+    timeoutSeconds: 5
 
 kube-state-metrics:
   image:
