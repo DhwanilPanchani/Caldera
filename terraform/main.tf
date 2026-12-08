@@ -32,14 +32,9 @@ resource "runpod_pod" "this" {
   # cleartext in the local Terraform state.
   env = {
     VLLM_API_KEY = var.vllm_api_key
-
-    # Per-pod SSH key (RunPod docs: SSH_PUBLIC_KEY overrides the account key
-    # for basic SSH; PUBLIC_KEY is what a full-SSH sshd start script reads).
-    SSH_PUBLIC_KEY = var.ssh_public_key
-    PUBLIC_KEY     = var.ssh_public_key
   }
 
-  # start_ssh would inject the ACCOUNT-wide keys; we use the per-pod key above.
+  # No SSH: verification uses the RunPod exec API (POST /v2/pods/{id}/exec).
   start_ssh     = false
   start_jupyter = false
 }

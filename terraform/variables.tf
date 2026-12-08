@@ -7,7 +7,7 @@ variable "pod_name" {
 variable "gpu_type_id" {
   description = "GPU type id from the RunPod catalog."
   type        = string
-  default     = "NVIDIA GeForce RTX 4090"
+  default     = "NVIDIA RTX A5000"
 }
 
 variable "gpu_count" {
@@ -22,7 +22,7 @@ variable "gpu_count" {
 }
 
 variable "cloud" {
-  description = "Cloud tier. COMMUNITY is the budgeted tier; the provider/server default would be SECURE."
+  description = "Cloud tier. COMMUNITY is the budgeted tier; SECURE requires a pinned data center (data_center_ids)."
   type        = string
   default     = "COMMUNITY"
 
@@ -33,7 +33,7 @@ variable "cloud" {
 }
 
 variable "data_center_ids" {
-  description = "Preferred data centers (placement hint). Empty lets the scheduler choose."
+  description = "Preferred data centers (placement hint). Empty lets the scheduler choose; Secure Cloud needs one pinned."
   type        = list(string)
   default     = []
 }
@@ -86,15 +86,5 @@ variable "ports" {
   validation {
     condition     = !anytrue([for p in var.ports : endswith(p, "/http")])
     error_message = "HTTP port exposure is forbidden: it creates a public proxy URL."
-  }
-}
-
-variable "ssh_public_key" {
-  description = "Public half of the ephemeral per-pod ed25519 key. Set via TF_VAR_ssh_public_key (the private key lives outside the repo)."
-  type        = string
-
-  validation {
-    condition     = startswith(var.ssh_public_key, "ssh-ed25519 ")
-    error_message = "ssh_public_key must be an ssh-ed25519 public key line."
   }
 }
