@@ -10,3 +10,19 @@ image:
   webhooks:
     tag: "2.21.1@sha256:5f4b0b0f7831b9f53738be85e99449a1747a5effa970305fe602455ab0f4fcd3"
   pullPolicy: IfNotPresent
+
+# Prometheus scraping (Phase 6a): ServiceMonitors for the operator (keda_scaler_active,
+# keda_scaled_object_errors_total, keda_internal_scale_loop_latency_seconds, ...) and the
+# metrics API server. Plain HTTP inside the cluster; no TLS / TriggerAuthentication involved.
+prometheus:
+  operator:
+    enabled: true
+    port: 8080
+    serviceMonitor:
+      enabled: true
+      additionalLabels: {}
+  metricServer:
+    enabled: true
+    port: 8080
+    serviceMonitor:
+      enabled: true

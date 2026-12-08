@@ -1,0 +1,143 @@
+# kube-prometheus-stack 94.5.0 (operator v0.95.2) for the local kind cluster.
+# Every image is pinned by digest (multi-arch manifest lists, checked against the registries).
+# Grafana admin credentials come from the pre-created `grafana-admin` Secret (never in this file).
+# Nothing is exposed: all Services stay ClusterIP; use `kubectl port-forward`.
+
+# kind binds these control-plane components to 127.0.0.1, so their targets would read "down"
+# forever. Disable the ServiceMonitors AND the matching rules (so no *Down alerts either).
+kubeEtcd: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeProxy: {enabled: false}
+defaultRules:
+  rules:
+    etcd: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeControllerManager: false
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    image:
+      registry: quay.io
+      repository: prometheus/prometheus
+      tag: v3.16.0-distroless
+      sha: "9764044e09eb2c9e1abdb12d0f0188d4efb7384b0262d3c080f0fc59045c89ba"
+    retention: 3d
+    retentionSize: 2GB
+    walCompression: true
+    # Pick up ServiceMonitors/PodMonitors/rules from every namespace, not just this release's.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 200m, memory: 600Mi}
+      limits: {memory: 1Gi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 3Gi
+
+alertmanager:
+  config:
+    # Helm replaces lists, so the chart's four default inhibit rules are repeated here, plus
+    # one new rule: Watchdog (always firing) inhibits NodeClockNotSynchronising permanently.
+    # kind's three nodes share one Docker VM kernel clock that reports "not synchronised"
+    # (node_timex_sync_status=0, maxerror pegged at 16s, offset 0), so the alert is noise
+    # here. It stays visible as "inhibited" in Alertmanager; nothing is deleted.
+    inhibit_rules:
+      - source_matchers: ['severity = critical']
+        target_matchers: ['severity =~ warning|info']
+        equal: ['namespace', 'alertname']
+      - source_matchers: ['severity = warning']
+        target_matchers: ['severity = info']
+        equal: ['namespace', 'alertname']
+      - source_matchers: ['alertname = InfoInhibitor']
+        target_matchers: ['severity = info']
+        equal: ['namespace']
+      - target_matchers: ['alertname = InfoInhibitor']
+      - source_matchers: ['alertname = Watchdog']
+        target_matchers: ['alertname = NodeClockNotSynchronising']
+  alertmanagerSpec:
+    image:
+      registry: quay.io
+      repository: prometheus/alertmanager
+      tag: v0.35.1
+      sha: "03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09"
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+prometheusOperator:
+  image:
+    registry: quay.io
+    repository: prometheus-operator/prometheus-operator
+    tag: v0.95.2
+    sha: "7986c2afa118c9dea07d01c5e1a29555824582e92f6ee8607591d1a7178acf29"
+  prometheusConfigReloader:
+    image:
+      registry: quay.io
+      repository: prometheus-operator/prometheus-config-reloader
+      tag: v0.95.2
+      sha: "cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304"
+  admissionWebhooks:
+    patch:
+      image:
+        registry: ghcr.io
+        repository: jkroepke/kube-webhook-certgen
+        tag: 1.11.2
+        sha: "37829ee2ea964422ab07eaac6b33d81245918173e69f0db9396724f48895672d"
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 200Mi}
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  image:
+    registry: docker.io
+    repository: grafana/grafana
+    tag: 13.3.2-distroless
+    sha: "d9425e704fa9dff189966b827fbc9b63befc5b443999c7b82193f1b1a73c74f7"
+  sidecar:
+    image:
+      registry: quay.io
+      repository: kiwigrid/k8s-sidecar
+      tag: 2.14.3
+      sha: "52d311dcedd587421a236c4d6c621f05614c40a51386e955e0699dca97ec0880"
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+      limits: {memory: 160Mi}
+  service:
+    type: ClusterIP
+  resources:
+    requests: {cpu: 100m, memory: 200Mi}
+    limits: {memory: 400Mi}
+
+kube-state-metrics:
+  image:
+    registry: registry.k8s.io
+    repository: kube-state-metrics/kube-state-metrics
+    tag: v2.20.0
+    sha: "42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b"
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 160Mi}
+
+prometheus-node-exporter:
+  image:
+    registry: quay.io
+    repository: prometheus/node-exporter
+    tag: v1.13.1
+    distroless: true
+    digest: "sha256:dbc46b5381ae47c5634a6ad16d7b4862191979b0ba4f4cfbdee85e5aa2fcd1e3"
+  resources:
+    requests: {cpu: 20m, memory: 30Mi}
+    limits: {memory: 80Mi}

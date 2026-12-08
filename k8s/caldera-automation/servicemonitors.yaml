@@ -1,0 +1,16 @@
+# Scrape config for the Prometheus Operator in the `monitoring` namespace.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: metric-service
+  namespace: caldera-automation
+  labels:
+    app.kubernetes.io/name: metric-service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: metric-service
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

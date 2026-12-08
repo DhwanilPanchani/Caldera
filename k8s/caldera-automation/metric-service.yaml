@@ -24,7 +24,7 @@ spec:
         - name: metric-service
           # Built locally and loaded into kind (`kind load docker-image`); not in a
           # registry yet, so it cannot be digest-pinned and must never be pulled.
-          image: caldera-metric-service:0.1.0
+          image: caldera-metric-service:0.2.0
           imagePullPolicy: Never
           ports:
             - name: http
