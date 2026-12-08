@@ -4,6 +4,7 @@ metadata:
   name: {{ .Release.Name }}-placeholder
   labels:
     app.kubernetes.io/name: placeholder
+    caldera.io/phase: "2"
 spec:
   replicas: 1
   selector:
