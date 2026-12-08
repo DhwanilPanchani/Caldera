@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+*.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+kubeconfig*
+*.pem
+*.key
+secrets/
+
+# OS / Python / logs
+.DS_Store
+__pycache__/
+venv/
+.venv/
+*.log
+
+# Tooling
+.code-review-graph/
