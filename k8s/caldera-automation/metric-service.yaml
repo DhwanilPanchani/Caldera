@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metric-service
+  namespace: caldera-automation
+  labels:
+    app.kubernetes.io/name: metric-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: metric-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: metric-service
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: metric-service
+          # Built locally and loaded into kind (`kind load docker-image`); not in a
+          # registry yet, so it cannot be digest-pinned and must never be pulled.
+          image: caldera-metric-service:0.1.0
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metric-service
+  namespace: caldera-automation
+  labels:
+    app.kubernetes.io/name: metric-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: metric-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

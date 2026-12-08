@@ -1,0 +1,22 @@
+# Scales terraform-runner 0 -> 1 when the synthetic queue depth is > 0, and back to 0
+# once it has been 0 for cooldownPeriod. Plain in-cluster HTTP: no TriggerAuthentication,
+# no TLS settings. Scale-down runs the Deployment's preStop `terraform destroy`.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: terraform-runner
+  namespace: caldera-automation
+spec:
+  scaleTargetRef:
+    name: terraform-runner
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  pollingInterval: 15
+  cooldownPeriod: 300
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: "http://metric-service.caldera-automation.svc.cluster.local/metric"
+        valueLocation: "value"
+        targetValue: "1"
+        activationTargetValue: "0" # active only when value > 0

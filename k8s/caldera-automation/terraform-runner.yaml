@@ -1,0 +1,94 @@
+# Terraform runner: scaled 0 <-> 1 by KEDA (see scaledobject.yaml). While running it
+# applies the config in the terraform-config ConfigMap; on shutdown it destroys it.
+# Terraform state is on a PVC so a crashed container can never orphan a billed pod.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terraform-state
+  namespace: caldera-automation
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terraform-runner
+  namespace: caldera-automation
+  labels:
+    app.kubernetes.io/name: terraform-runner
+spec:
+  replicas: 0 # KEDA owns the replica count; never apply this file with a non-zero value
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: terraform-runner
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: terraform-runner
+    spec:
+      terminationGracePeriodSeconds: 180
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: terraform-runner
+          # Built locally and loaded into kind (`kind load docker-image`); not in a
+          # registry yet, so it cannot be digest-pinned and must never be pulled.
+          image: caldera-terraform-runner:0.1.0
+          imagePullPolicy: Never
+          env:
+            - name: RUNPOD_API_KEY
+              valueFrom:
+                secretKeyRef: {name: runpod-credentials, key: RUNPOD_API_KEY}
+            - name: TF_VAR_vllm_api_key
+              valueFrom:
+                secretKeyRef: {name: runpod-credentials, key: TF_VAR_vllm_api_key}
+            # Smoke-test workload (see terraform-runner/smoke_override.tf).
+            - name: TF_VAR_image
+              value: "ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"
+            - name: TF_VAR_pod_name
+              value: caldera-smoke-test
+          readinessProbe:
+            exec:
+              command: ["/usr/local/bin/ready.sh"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 15
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/local/bin/destroy.sh"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: work, mountPath: /work}
+            - {name: state, mountPath: /state}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap:
+            name: terraform-config
+        - name: work
+          emptyDir: {}
+        - name: state
+          persistentVolumeClaim:
+            claimName: terraform-state
+        - name: tmp
+          emptyDir: {}
